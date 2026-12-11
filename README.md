@@ -13,7 +13,7 @@ See [RECIPE.md](RECIPE.md) for what it shows and how it behaves.
 Needs Herdr (herdr-app), git, and jq or python3 for the layout step.
 
 ```sh
-git clone <this repo> herdr-scm
+git clone https://github.com/sergiokarajallo/herdr-scm.git
 cd herdr-scm
 ./install.sh
 ```
