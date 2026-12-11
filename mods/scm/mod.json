@@ -1,0 +1,7 @@
+{
+  "place": "none",
+  "palette": [
+    { "title": "Source Control", "command": "mod.open", "args": { "name": "scm" }, "words": "git scm changes commit gitlens graph blame branches" },
+    { "title": "Source Control viewer pane", "command": "pane.split", "args": { "direction": "right", "mod": "scm", "props": { "view": "viewer" } }, "words": "git diff blame history" }
+  ]
+}
