@@ -4,8 +4,9 @@ import { div } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input, Scrollbar } from "gpui-base";
 import { spaces, panes, focused, window, watchFolder, notify, checking, home, openOverlay, nextCommand, shared } from "herdr";
 import * as git from "./repo.js";
-import { graphRows, relativeTime, branchState, byActivity, shortTime } from "./git.js";
+import { graphRows, relativeTime, branchState, byActivity, shortTime, vsBase } from "./git.js";
 import { menuHeight } from "./menu.js";
+import { whereFocused } from "./where.js";
 import { icon, iconButton, button, statusColor, graphCell, refBadge, openViewer, stateColor, stateTag } from "./ui.js";
 
 const POLL = 10000;
@@ -17,13 +18,7 @@ const checkoutState = (s) => s && branchState({ upstream: s.upstream, gone: s.go
 const activity = (x) => (x.commitTime || x.editTime ? Math.max(x.commitTime ?? 0, x.editTime ?? 0) : null);
 const changeCount = (s) => (s ? s.staged.length + s.unstaged.length + s.conflicts.length : 0);
 
-function location() {
-  const space = spaces().find((s) => s.active), f = focused();
-  const pane = f?.pane ? panes().find((p) => p.pane === f.pane) : null;
-  if (pane?.mod) return null; // a mod pane (like the viewer) has no folder: keep showing the last one
-  const on = f?.pane === null ? (f.terminal?.includes("/") ? f.terminal.split("/")[0] : null) : space?.machine ?? null;
-  return { cwd: pane?.cwd || f?.cwd || space?.folder || null, on };
-}
+const location = () => whereFocused(spaces(), focused(), panes());
 
 // Glossary: a *repo* is one git repository; a *checkout* is one of its working trees
 // (the main one and any `git worktree`), each with its own branch and changes; a repo's
@@ -149,17 +144,23 @@ export class Sidebar {
   tick(cx) {
     const loc = location(), key = loc && JSON.stringify(loc);
     if (key && key !== this.key) { this.key = key; this.discover(loc, cx); return; }
-    if (window()?.active === false) return;
-    const now = Date.now();
+    // Polling pauses while the window is in the background; first loads of what is shown do not.
+    const polling = window()?.active !== false, now = Date.now();
     for (const r of this.repos.values()) {
-      if (!r.listing && now >= (r.nextList ?? 0)) this.relist(r, cx);
+      if (polling && !r.listing && now >= (r.nextList ?? 0)) this.relist(r, cx);
       // Branches load the first time an open repo shows its (open) Branches section.
       if (r.open && !r.branches && r.checkouts.length && this.isOpen(`${r.root}:branches`)) this.loadRepoBranches(r, cx);
       // The Graph and Branches trees load a repo the first time it is opened there.
       if (this.tab === "graph" && this.expanded.has(`graph:${r.root}`) && !r.graph) this.loadGraph(r, cx);
       if (this.tab === "branches" && this.expanded.has(`refs:${r.root}`) && !r.refs) this.loadRefs(r, cx);
+      if (this.tab === "branches" && this.expanded.has(`refs:${r.root}`)) {
+        for (const k of this.expanded) {
+          const ref = k.startsWith(`blog:${r.root}:`) && k.slice(`blog:${r.root}:`.length);
+          if (ref && !r.logs?.has(ref)) this.loadBranchLog(r, ref, cx);
+        }
+      }
     }
-    for (const c of this.checkouts.values()) if (!c.loading && (c.dirty || now >= c.nextPoll)) this.refresh(c, cx);
+    for (const c of this.checkouts.values()) if (!c.loading && (c.dirty || (polling && now >= c.nextPoll))) this.refresh(c, cx);
   }
 
   discover({ cwd, on }, cx) {
@@ -436,7 +437,7 @@ export class Sidebar {
         .child(div().flex_1())
         .child(iconButton(t, "rescan", "refresh", "Rescan repositories", (cx) => { this.key = null; this.tick(cx); })))
       .child(h_flex().px(8).pb(6).gap(2).child(tab("changes", "Changes")).child(tab("graph", "Graph")).child(tab("branches", "Branches")))
-      .child(div().px(10).pb(6).text_size(10.5).text_color(t.dim).truncate().child(this.cwd ? `${this.on ? this.on + ":" : ""}${this.cwd}` : "No folder"));
+      .child(div().px(10).pb(6).text_size(10.5).text_color(t.dim).truncate().child(this.cwd ? (this.on ? `${this.on}:${this.cwd}` : tilde(this.cwd)) : "No folder"));
   }
 
   scroll(id, t, children) {
@@ -552,7 +553,7 @@ export class Sidebar {
   branchBlock(repo, br, t) {
     const hk = `brn:${repo.root}:${br.name}`, hovered = this.hover === hk, main = this.checkouts.get(repo.checkouts[0]);
     const state = branchState(br.up ?? {}), color = stateColor(state.kind, t), base = repo.branches.base;
-    const vsBase = br.ahead || br.behind ? ` · ${br.ahead ?? 0} ahead, ${br.behind ?? 0} behind ${base}` : "";
+    const vsBaseText = vsBase(br.ahead, br.behind, base), vsBaseDetail = vsBaseText ? ` · ${vsBaseText}` : "";
     const head = h_flex().id(hk).h(24).pl(34).pr(6).mx(4).gap(5).items_center().rounded(6).cursor_pointer().hover((st) => st.bg(t.hover))
       .on_hover(this.hoverOn(hk))
       .on_click((_e, cx) => { br.open = !br.open; if (br.open && !br.files) this.loadBranchFiles(repo, br, cx); cx.notify(); })
@@ -560,7 +561,7 @@ export class Sidebar {
       .child(icon(br.open ? "chevron-down" : "chevron-right", 11, t.dim))
       .child(icon("branch", 12, state.kind === "synced" ? t.ansi4 : color))
       .child(div().id(`bn-${hk}`).min_w(0).flex_shrink(1).truncate().text_color(color).tooltip(state.tip).child(br.name))
-      .child(div().flex_1().min_w(0).truncate().text_size(10.5).text_color(t.dim).child(relativeTime(br.time) + vsBase))
+      .child(div().flex_1().min_w(0).truncate().text_size(10.5).text_color(t.dim).child(relativeTime(br.time) + vsBaseDetail))
       .child(stateTag(t, hk, state) ?? div())
       .when(Boolean(br.loading) || this.busy.has(hk), (e) => e.child(this.spinner(t)))
       .when(hovered && Boolean(main), (e) => e

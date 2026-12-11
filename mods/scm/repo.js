@@ -90,7 +90,7 @@ export const status = async (repo) =>
 
 // One file's history (path), one branch's (ref), every branch's (all) or the checkout's.
 export const log = async (repo, { all = true, limit = 300, path, ref } = {}) => parseLog(await git(repo, [
-  "log", ...(path ? ["--follow"] : ref ? ["--date-order", ref] : all ? ["--all", "--date-order"] : ["--date-order"]), `-n${limit}`, `--format=${LOG_FORMAT}`,
+  "log", ...(path ? ["--follow"] : ref ? ["--date-order", ref] : all ? ["--exclude=refs/stash", "--all", "--date-order"] : ["--date-order"]), `-n${limit}`, `--format=${LOG_FORMAT}`,
   "--", ...(path ? [path] : []),
 ]).catch((e) => { if (/does not have any commits|bad default revision/.test(e.message)) return ""; throw e; }));
 

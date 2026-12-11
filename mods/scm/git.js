@@ -213,3 +213,9 @@ export function shortTime(then, now = Date.now() / 1000) {
   }
   return "now";
 }
+
+// How far a branch is from base, naming only the non-zero side: "2 ahead of main", "1 ahead, 3 behind main".
+export function vsBase(ahead, behind, base) {
+  if (ahead && behind) return `${ahead} ahead, ${behind} behind ${base}`;
+  return ahead ? `${ahead} ahead of ${base}` : behind ? `${behind} behind ${base}` : "";
+}

@@ -1,3 +1,3 @@
 mods/scm/gpui-kit.d.ts
 mods/scm/jsconfig.json
-*.bak-*
+scm-backups/

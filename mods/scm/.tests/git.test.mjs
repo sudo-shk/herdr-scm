@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   parseStatus, parseLog, graphRows, parseBlame, parseRefs, parseStash,
-  reposFromFind, diffRows, relativeTime, LOG_FORMAT, parseWorktrees, parseNameStatus, branchState, byActivity, shortTime,
+  reposFromFind, diffRows, relativeTime, LOG_FORMAT, parseWorktrees, parseNameStatus, branchState, byActivity, shortTime, vsBase,
 } from "../git.js";
 
 const NUL = "\0";
@@ -203,4 +203,12 @@ test("shortTime is a compact age for tight rows", () => {
   assert.equal(shortTime(0, 3 * 604800), "3w");
   assert.equal(shortTime(0, 400 * 86400), "1y");
   assert.equal(shortTime(null, 100), "");
+});
+
+test("vsBase names only the non-zero side of a branch's distance from base", () => {
+  assert.equal(vsBase(1, 0, "origin/main"), "1 ahead of origin/main");
+  assert.equal(vsBase(0, 3, "origin/main"), "3 behind origin/main");
+  assert.equal(vsBase(2, 5, "main"), "2 ahead, 5 behind main");
+  assert.equal(vsBase(0, 0, "main"), "");
+  assert.equal(vsBase(undefined, undefined, "main"), "");
 });

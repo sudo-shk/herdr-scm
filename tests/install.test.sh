@@ -15,8 +15,9 @@ HERDR_APP_HOME="$tmp/home" "$here/install.sh" --no-layout >/dev/null
 # 2. Reinstall keeps the old copy as a backup instead of overwriting it.
 echo "// local edit" >> "$tmp/home/mods/scm/main.js"
 HERDR_APP_HOME="$tmp/home" "$here/install.sh" --no-layout >/dev/null
-ls -d "$tmp"/home/mods/scm.bak-* >/dev/null 2>&1 || fail "no backup on reinstall"
-grep -q "local edit" "$tmp"/home/mods/scm.bak-*/main.js || fail "backup lost the edit"
+ls -d "$tmp"/home/scm-backups/scm-* >/dev/null 2>&1 || fail "no backup on reinstall"
+grep -q "local edit" "$tmp"/home/scm-backups/scm-*/main.js || fail "backup lost the edit"
+[ "$(ls "$tmp/home/mods")" = "scm" ] || fail "backup left in mods/, where Herdr would load it as a mod"
 ! grep -q "local edit" "$tmp/home/mods/scm/main.js" || fail "reinstall kept the old file"
 
 # 3. The layout patch swaps the Changes block's mod for scm and leaves the rest alone.

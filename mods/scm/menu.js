@@ -45,7 +45,7 @@ export class Menu {
     const p = props() ?? {};
     return v_flex().id("scm-menu").track_focus(this.handle).on_key_down((e, cx) => this.key(e, cx))
       .size_full().p(6).bg(t.popover).text_color(t.foreground).text_size(12.5)
-      .when(Boolean(p.title), (e) => e.child(div().h(HEADER).px(8).pb(4).flex().items_center().text_size(11).text_color(t.dim).truncate().child(p.title)))
+      .when(Boolean(p.title), (e) => e.child(div().h(HEADER).px(8).pb(4).flex().items_center().text_size(11).text_color(t.dim).truncate().child(String(p.title).split("\n")[0])))
       .children((p.items ?? []).map((item, i) => {
         if (item.separator) return div().h(SEPARATOR).flex().items_center().child(div().w_full().h(1).bg(t.border));
         if (item.header) return div().h(HEADER).px(8).flex().items_end().pb(3).text_size(10.5).font_semibold().text_color(item.danger ? t.ansi1 : t.dim).child(item.header.toUpperCase());

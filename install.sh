@@ -5,7 +5,7 @@
 #   ./install.sh --no-layout   copy the mod only (open it from the palette: "Source Control")
 #
 # HERDR_APP_HOME picks another Herdr home (default ~/.config/herdr-app).
-# An installed copy is never overwritten: it is moved to mods/scm.bak-<time> first.
+# An installed copy is never overwritten: it is moved to scm-backups/scm-<time> first.
 set -euo pipefail
 
 here=$(cd "$(dirname "$0")" && pwd)
@@ -42,7 +42,9 @@ install_mod() {
   local dest=$home/mods/scm
   mkdir -p "$home/mods"
   if [ -e "$dest" ]; then
-    local backup="$dest.bak-$(date +%Y%m%d-%H%M%S)"
+    # Outside mods/, or Herdr would load the backup as a second mod.
+    local backup="$home/scm-backups/scm-$(date +%Y%m%d-%H%M%S)"
+    mkdir -p "$home/scm-backups"
     mv "$dest" "$backup"
     echo "Kept the installed copy as $backup"
   fi

@@ -6,13 +6,13 @@ each one as a tree: worktrees and their changes, branches against the base branc
 commit graph, and local/remote branches, stashes and tags with pull, push and a
 right-click menu. Diffs, commits, blame and file history open in a viewer pane beside it.
 
-<!-- ![Source Control](preview.png) -->
+![Source Control](preview.png)
 
 ## What you see
 
 - **Header:** a branch logo, "Source Control", a badge with the total count of changed
   files, and a refresh button. Under it three tabs: **Changes**, **Graph**, **Branches**,
-  then the scanned folder in dim text (`~/…`).
+  then the scanned folder in dim text (`~/…`, or `machine:/path` on another machine).
 - **Changes:** one row per repo (chevron, name, current branch, "N worktrees", change
   badge). Open, a repo lists its worktrees, most recently committed to or edited first.
   Each worktree row: branch name coloured by sync state, a short state tag (`↑2`, `↓1`,
@@ -90,6 +90,11 @@ and 1 to pull. After a rebase or amend, force push (with lease)…".
 - `nextCommand()` gives only the command name: pass menu picks through shared state.
 - When the upstream is gone, porcelain v2 omits the `branch.ab` line.
 - Pull on a branch that is not checked out is `git fetch <remote> <b>:<b>` (fast-forward only).
+- Pause only the periodic polling while `window().active` is false; first loads of an opened
+  section must still run, or a background window shows "Loading…" until focused.
+- `git log --all` includes `refs/stash` and its "index on …" commits: pass `--exclude=refs/stash`.
+- A focused mod pane (the viewer) has no folder: follow a terminal in the same tab instead.
+- Menu titles are one line: a multi-line tooltip used as a title overflows the header.
 
 ## Done when
 
@@ -98,4 +103,6 @@ and 1 to pull. After a rebase or amend, force push (with lease)…".
 - Clicking a changed file opens its diff in a viewer pane on the right.
 - Graph and Branches open per repo; a branch opens to its commits.
 - An unpublished branch is purple, a gone upstream red; hover explains the state.
-- Right-clicking a branch opens the menu; Fetch runs; Force push shows a confirm bar first.
+- Right-clicking a branch opens the menu; Fetch runs; Force push shows a confirm bar first,
+  and pressing it moves the remote branch.
+- With the viewer focused after a restart, the sidebar still shows the tab's terminal folder.

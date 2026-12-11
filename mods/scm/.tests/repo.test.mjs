@@ -127,6 +127,16 @@ test("stash: push with a message, apply and drop", async () => {
   assert.equal((await git.stashes(repo)).length, 0);
 });
 
+test("the all-branches log leaves out a stash's internal commits", async () => {
+  writeFileSync(join(repo.root, "a.txt"), "stashed again\n");
+  await git.stashPush(repo, "wip graph");
+  const subjects = (await git.log(repo, { all: true })).map((c) => c.subject);
+  assert.ok(subjects.length > 0);
+  assert.ok(!subjects.some((s) => /wip graph|^index on |^WIP on /.test(s)), subjects.join(" | "));
+  const [st] = await git.stashes(repo);
+  await git.stashDrop(repo, st.ref);
+});
+
 test("a failing action rejects with git's message", async () => {
   await assert.rejects(git.checkout(repo, "no-such-branch"), /no-such-branch|invalid reference/);
 });

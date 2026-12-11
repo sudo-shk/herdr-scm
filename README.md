@@ -17,13 +17,13 @@ cd herdr-scm
 ```
 
 - Copies `mods/scm` into `~/.config/herdr-app/mods/scm` (`HERDR_APP_HOME` picks another home).
-  An existing copy is kept as `mods/scm.bak-<time>`, never overwritten.
+  An existing copy is kept as `scm-backups/scm-<time>` in the Herdr home, never overwritten.
 - With Herdr open, clones your `main` layout as `scm-main`, makes its **Changes** tab show
   Source Control, and switches to it. `ctrl-shift-l` switches layouts; your own layouts are untouched.
   If Herdr isn't open it says so; run it again later.
 - `./install.sh --no-layout` copies the mod only. Open it from the palette: **Source Control**.
 
-Update: `git pull && ./install.sh`. Uninstall: delete `mods/scm` and `layouts/scm-main.json`
+Update: `git pull && ./install.sh`. Uninstall: delete `mods/scm`, `layouts/scm-main.json` and `scm-backups/`
 from the Herdr home.
 
 ## About this mod
