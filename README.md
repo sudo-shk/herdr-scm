@@ -4,6 +4,8 @@ A Herdr mod that shows every git repo under the focused folder, like VS Code's S
 Control with GitLens: changes per worktree and branch, commit graph, branches with
 pull/push and a right-click menu, blame, file history and diffs.
 
+![Source Control in Herdr: changes, diff, graph, branches, right-click menu and a confirmed force push](docs/demo.gif)
+
 See [RECIPE.md](RECIPE.md) for what it shows and how it behaves.
 
 ## Install
