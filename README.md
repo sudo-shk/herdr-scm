@@ -10,23 +10,25 @@ See [RECIPE.md](RECIPE.md) for what it shows and how it behaves.
 
 ## Install
 
-Needs Herdr (herdr-app), git, and jq or python3 for the layout step.
+Needs Herdr (herdr-app), git, curl, and jq or python3 for the layout step.
 
 ```sh
-git clone https://github.com/sergiokarajallo/herdr-scm.git
-cd herdr-scm
-./install.sh
+curl -fsSL https://raw.githubusercontent.com/sergiokarajallo/herdr-scm/master/install.sh | bash
 ```
 
-- Copies `mods/scm` into `~/.config/herdr-app/mods/scm` (`HERDR_APP_HOME` picks another home).
-  An existing copy is kept as `scm-backups/scm-<time>` in the Herdr home, never overwritten.
+- Downloads this repo to a temporary folder and copies `mods/scm` into
+  `~/.config/herdr-app/mods/scm` (`HERDR_APP_HOME` picks another home). An existing copy is
+  kept as `scm-backups/scm-<time>` in the Herdr home, never overwritten.
 - With Herdr open, clones your `main` layout as `scm-main`, makes its **Changes** tab show
   Source Control, and switches to it. `ctrl-shift-l` switches layouts; your own layouts are untouched.
   If Herdr isn't open it says so; run it again later.
-- `./install.sh --no-layout` copies the mod only. Open it from the palette: **Source Control**.
+- Mod only, no layout: `curl -fsSL …/install.sh | bash -s -- --no-layout`, then open it from
+  the palette: **Source Control**.
+- Prefer to read it first? `curl -fsSL …/install.sh -o install.sh`, look, then `bash install.sh`.
+  From a clone, `./install.sh` installs that checkout.
 
-Update: `git pull && ./install.sh`. Uninstall: delete `mods/scm`, `layouts/scm-main.json` and `scm-backups/`
-from the Herdr home.
+Update: run the same command again. Uninstall: delete `mods/scm`, `layouts/scm-main.json`
+and `scm-backups/` from the Herdr home.
 
 ## About this mod
 

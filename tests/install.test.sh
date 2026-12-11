@@ -28,4 +28,12 @@ J
 jq -e '.children[0].content == {"mod":"scm","props":{"bare":true}}' "$tmp/l.json" >/dev/null || fail "changes block not patched"
 jq -e '.children[1].content.mod == "files"' "$tmp/l.json" >/dev/null || fail "other block changed"
 
+# 4. Piped from curl (no clone): the script downloads the repo tarball and installs from it.
+mkdir -p "$tmp/src" "$tmp/empty"
+tar -C "$here/.." -czf "$tmp/src/herdr-scm.tar.gz" --exclude=.git "$(basename "$here")"
+(cd "$tmp/empty" && HERDR_SCM_TARBALL="file://$tmp/src/herdr-scm.tar.gz" HERDR_APP_HOME="$tmp/piped" \
+  bash -s -- --no-layout < "$here/install.sh" >/dev/null)
+[ -f "$tmp/piped/mods/scm/main.js" ] || fail "piped install did not install the mod"
+[ -z "$(ls -A "$tmp/empty")" ] || fail "piped install left files in the current folder"
+
 echo "install tests pass"
