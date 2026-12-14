@@ -4,7 +4,7 @@ import { div } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input, Scrollbar } from "gpui-base";
 import { spaces, panes, focused, window, watchFolder, notify, checking, home, openOverlay, nextCommand, shared } from "herdr";
 import * as git from "./repo.js";
-import { graphRows, relativeTime, branchState, byActivity, shortTime, vsBase } from "./git.js";
+import { graphRows, relativeTime, branchState, byActivity, shortTime, vsBase, COMMIT_TIPS } from "./git.js";
 import { menuHeight } from "./menu.js";
 import { whereFocused } from "./where.js";
 import { icon, iconButton, button, statusColor, graphCell, refBadge, openViewer, stateColor, stateTag } from "./ui.js";
@@ -13,6 +13,9 @@ const POLL = 10000;
 const base = (p) => p.split("/").pop();
 const tilde = (p) => (p.startsWith(home() + "/") ? "~" + p.slice(home().length) : p);
 // A checkout's sync state from its status (null until its status is in).
+// A commit not in sync with a remote, in its branch-state colour (null when synced or not known yet).
+const commitPaint = (repo, c, t) => { const kind = repo.states?.get(c.sha); return kind ? { color: stateColor(kind, t), tip: COMMIT_TIPS[kind] } : null; };
+const commitTip = (c, now, paint) => `${c.sha.slice(0, 8)} · ${c.author} · ${relativeTime(c.time, now)}${paint ? ` · ${paint.tip}` : ""}\n${c.subject}`;
 const checkoutState = (s) => s && branchState({ upstream: s.upstream, gone: s.gone, ahead: s.ahead, behind: s.behind, detached: !s.hasHead || s.head?.startsWith("(") });
 // When a checkout or branch was last committed to or edited (seconds), or null.
 const activity = (x) => (x.commitTime || x.editTime ? Math.max(x.commitTime ?? 0, x.editTime ?? 0) : null);
@@ -335,6 +338,7 @@ export class Sidebar {
     if (!main) return;
     const req = { all: g.all, limit: g.limit };
     g.loading = true; g.error = null;
+    this.loadStates(repo, cx);
     cx.spawn(async (cx) => {
       try {
         const commits = await git.log(main, req);
@@ -361,10 +365,22 @@ export class Sidebar {
     });
   }
 
+  // Which commits are to push, to pull or unpublished, for the Graph and the branch commit lists.
+  loadStates(repo, cx) {
+    const main = this.actor(repo);
+    if (!main) return;
+    cx.spawn(async (cx) => {
+      try { repo.states = await git.commitStates(main); }
+      catch { repo.states = null; } // painting is a hint: without it commits show plain
+      finally { cx.notify(); }
+    });
+  }
+
   loadRefs(repo, cx) {
     const main = this.actor(repo);
     if (!main) return;
     const r = repo.refs ??= { loading: true };
+    this.loadStates(repo, cx);
     cx.spawn(async (cx) => {
       try { const [refs, stashes] = await Promise.all([git.refs(main), git.stashes(main)]); Object.assign(r, { refs, stashes, error: null }); }
       catch (e) { r.error = String(e.message ?? e); }
@@ -696,13 +712,13 @@ export class Sidebar {
   }
 
   graphRow(repo, main, row, t, H) {
-    const c = row.commit, now = Date.now() / 1000;
+    const c = row.commit, now = Date.now() / 1000, paint = commitPaint(repo, c, t);
     return h_flex().id(`c-${repo.root}-${c.sha}`).h(H).flex_none().pl(20).pr(8).mx(4).gap(6).items_center().rounded(5).cursor_pointer().hover((s) => s.bg(t.hover))
-      .tooltip(`${c.sha.slice(0, 8)} · ${c.author} · ${relativeTime(c.time, now)}\n${c.subject}`)
+      .tooltip(commitTip(c, now, paint))
       .on_click(() => openViewer({ view: "commit", root: main.root, on: main.on, sha: c.sha }))
       .child(graphCell(row, t, H))
       .children(c.refs.slice(0, 3).map((r) => refBadge(r, t)))
-      .child(div().flex_1().min_w(0).truncate().child(c.subject))
+      .child(div().flex_1().min_w(0).truncate().when(Boolean(paint), (e) => e.text_color(paint.color)).child(c.subject))
       .child(div().flex_none().max_w(80).truncate().text_size(11).text_color(t.dim).child(c.author))
       .child(div().flex_none().text_size(11).text_color(t.dim).child(relativeTime(c.time, now).replace(" ago", "")));
   }
@@ -759,13 +775,16 @@ export class Sidebar {
       const l = repo.logs?.get(ref);
       if (!l?.commits) { rows.push(div().pl(56).py(2).text_size(11).text_color(t.dim).child(l?.error ?? "Loading…")); return; }
       if (l.error) rows.push(div().pl(56).pr(8).py(2).text_size(11).text_color(t.ansi1).child(l.error));
-      for (const c of l.commits) rows.push(h_flex().id(`bc:${root}:${ref}:${c.sha}`).h(22).pl(56).pr(8).mx(4).gap(6).items_center().rounded(5).cursor_pointer()
-        .hover((s) => s.bg(t.hover)).tooltip(`${c.sha.slice(0, 8)} · ${c.author} · ${relativeTime(c.time, now)}\n${c.subject}`)
+      for (const c of l.commits) {
+        const paint = commitPaint(repo, c, t);
+        rows.push(h_flex().id(`bc:${root}:${ref}:${c.sha}`).h(22).pl(56).pr(8).mx(4).gap(6).items_center().rounded(5).cursor_pointer()
+        .hover((s) => s.bg(t.hover)).tooltip(commitTip(c, now, paint))
         .on_click(() => openViewer({ view: "commit", root: main.root, on: main.on, sha: c.sha }))
-        .child(icon("commit", 12, t.accent))
-        .child(div().flex_1().min_w(0).truncate().child(c.subject))
+        .child(icon("commit", 12, paint?.color ?? t.accent))
+        .child(div().flex_1().min_w(0).truncate().when(Boolean(paint), (e) => e.text_color(paint.color)).child(c.subject))
         .child(div().flex_none().max_w(80).truncate().text_size(11).text_color(t.dim).child(c.author))
         .child(div().flex_none().text_size(11).text_color(t.dim).child(relativeTime(c.time, now).replace(" ago", ""))));
+      }
       if (l.more) rows.push(div().id(`bc-more:${root}:${ref}`).h(22).pl(56).flex().items_center().text_size(11.5).text_color(t.accent).cursor_pointer()
         .on_click((_e, cx) => { l.limit += 50; this.loadBranchLog(repo, ref, cx); cx.notify(); }).child(l.loading ? "Loading…" : "Load more commits…"));
     };

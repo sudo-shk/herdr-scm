@@ -283,3 +283,33 @@ test("branchTimes gives each local branch's last commit time; newestEdit the lat
   assert.equal(await git.newestEdit(repo, []), null);
   rmSync(join(repo.root, "edit-a.txt")); rmSync(join(repo.root, "edit-b.txt"));
 });
+
+test("commitStates: commits to push, to pull and never published, by sha", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "scm-states-")), me = { root: join(dir, "me"), on: null };
+  makeRepo(me.root);
+  assert.deepEqual(await git.commitStates(me), new Map(), "no remote: nothing to paint");
+  const origin = join(dir, "origin.git");
+  sh(dir, "init", "-q", "--bare", "-b", "main", origin);
+  sh(me.root, "remote", "add", "origin", origin); sh(me.root, "push", "-q", "-u", "origin", "main");
+  const head = (cwd) => sh(cwd, "rev-parse", "HEAD").trim();
+  const pushed = head(me.root);
+  // Someone else pushes to main.
+  sh(dir, "clone", "-q", origin, "other");
+  const other = join(dir, "other");
+  sh(other, "config", "user.email", "o@o"); sh(other, "config", "user.name", "O");
+  writeFileSync(join(other, "r.txt"), "r\n"); sh(other, "add", "."); sh(other, "commit", "-qm", "theirs"); sh(other, "push", "-q");
+  sh(me.root, "fetch", "-q");
+  const theirs = sh(me.root, "rev-parse", "origin/main").trim();
+  // A local commit on main, and one on a branch never published.
+  writeFileSync(join(me.root, "l.txt"), "l\n"); sh(me.root, "add", "."); sh(me.root, "commit", "-qm", "mine");
+  const mine = head(me.root);
+  sh(me.root, "switch", "-q", "-c", "draft");
+  writeFileSync(join(me.root, "d.txt"), "d\n"); sh(me.root, "add", "."); sh(me.root, "commit", "-qm", "draft");
+  const draft = head(me.root);
+  const states = await git.commitStates(me);
+  assert.equal(states.get(mine), "ahead");
+  assert.equal(states.get(theirs), "behind");
+  assert.equal(states.get(draft), "unpublished");
+  assert.equal(states.get(pushed), undefined);
+  rmSync(dir, { recursive: true, force: true });
+});

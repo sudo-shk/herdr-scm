@@ -1,6 +1,6 @@
 // Git over herdr's exec: discovery, loading and the actions Source Control offers.
 import { exec } from "herdr";
-import { parseStatus, parseLog, parseRefs, parseStash, parseBlame, parseWorktrees, parseNameStatus, reposFromFind, LOG_FORMAT, REF_FORMAT, STASH_FORMAT } from "./git.js";
+import { parseStatus, parseLog, parseRefs, parseStash, parseBlame, parseWorktrees, parseNameStatus, reposFromFind, commitStates as mergeStates, LOG_FORMAT, REF_FORMAT, STASH_FORMAT } from "./git.js";
 
 // Reads write nothing under .git (no index refresh, no fsmonitor cookie), so a folder watch stays quiet.
 const READ = ["--no-optional-locks", "-c", "core.fsmonitor=false", "-c", "color.ui=false"];
@@ -93,6 +93,22 @@ export const log = async (repo, { all = true, limit = 300, path, ref } = {}) => 
   "log", ...(path ? ["--follow"] : ref ? ["--date-order", ref] : all ? ["--exclude=refs/stash", "--all", "--date-order"] : ["--date-order"]), `-n${limit}`, `--format=${LOG_FORMAT}`,
   "--", ...(path ? [path] : []),
 ]).catch((e) => { if (/does not have any commits|bad default revision/.test(e.message)) return ""; throw e; }));
+
+// sha -> ahead | behind | unpublished for commits not in sync with a remote (at most 2000 of each).
+// Without a remote there is nothing to be in sync with, so nothing is painted.
+export async function commitStates(repo) {
+  if (!(await git(repo, ["remote"])).trim()) return new Map();
+  const US = "\x1f", branches = (await git(repo, ["for-each-ref", `--format=%(refname)${US}%(upstream)${US}%(upstream:track)`, "refs/heads"]))
+    .split("\n").filter(Boolean).map((l) => { const [ref, upstream, track] = l.split(US); return { ref, upstream: track === "[gone]" ? "" : upstream }; });
+  const tracked = branches.filter((b) => b.upstream);
+  const revs = (tips, not) => (tips.length ? git(repo, ["rev-list", "-n2000", ...tips, "--not", not]) : "");
+  const [toPush, toPull, unpublished] = await Promise.all([
+    revs(tracked.map((b) => b.ref), "--remotes"),
+    revs(tracked.map((b) => b.upstream), "--branches"),
+    revs(branches.filter((b) => !b.upstream).map((b) => b.ref), "--remotes"),
+  ]);
+  return mergeStates({ toPush, toPull, unpublished });
+}
 
 export const refs = async (repo) => parseRefs(await git(repo, ["for-each-ref", `--format=${REF_FORMAT}`, "--sort=-committerdate", "refs/heads", "refs/remotes", "refs/tags"]));
 export const stashes = async (repo) => parseStash(await git(repo, ["stash", "list", `--format=${STASH_FORMAT}`]));

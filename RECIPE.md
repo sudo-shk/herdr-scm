@@ -40,6 +40,12 @@ synced: foreground · ahead: ansi2 (green) · behind: ansi6 (cyan) · diverged: 
 Hovering the tag explains it, for example: "Diverged from origin/main: 2 commits to push
 and 1 to pull. After a rebase or amend, force push (with lease)…".
 
+Commits use the same colours, in the Graph and in a branch's commit list: not pushed yet
+(on a branch with an upstream, on no remote) ahead green; on an upstream but on no local
+branch behind cyan; on no remote and only on unpublished branches purple. Pushed commits
+stay plain, and so does every commit in a repo with no remote. The commit's tooltip says
+which (from `git rev-list … --not --remotes` / `--not --branches`, at most 2000 each).
+
 ## How it behaves
 
 - Rescans when the focused terminal's folder changes (depth 4, skipping node_modules,

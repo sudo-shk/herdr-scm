@@ -197,6 +197,18 @@ export function branchState(b) {
   return { kind: "synced", label: "", tip: `Up to date with ${up}` };
 }
 
+// --- commit sync state (painted like its branch's) ---
+
+// Each list is the shas `git rev-list` printed. A commit on a tracked branch and an unpublished
+// one counts as to push. kind: ahead (to push) | behind (to pull) | unpublished; synced commits are left out.
+export function commitStates({ toPush = "", toPull = "", unpublished = "" }) {
+  const states = new Map(), add = (out, kind) => { for (const sha of out.split("\n")) if (sha && !states.has(sha)) states.set(sha, kind); };
+  add(toPush, "ahead"); add(toPull, "behind"); add(unpublished, "unpublished");
+  return states;
+}
+
+export const COMMIT_TIPS = { ahead: "Not pushed yet", behind: "On the upstream, not pulled yet", unpublished: "On no remote: its branch is not published" };
+
 // --- ordering by last activity ---
 
 // Newest first by the later of the last commit and the last edit on disk (seconds); ties by name; unknown last.
