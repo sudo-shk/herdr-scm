@@ -4,7 +4,7 @@ import { div } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input, Scrollbar } from "gpui-base";
 import { spaces, panes, focused, window, watchFolder, notify, checking, home, openOverlay, nextCommand, shared } from "herdr";
 import * as git from "./repo.js";
-import { graphRows, relativeTime, branchState, byActivity, shortTime, vsBase, COMMIT_TIPS } from "./git.js";
+import { graphRows, relativeTime, branchState, byActivity, shortTime, vsBase, movedLogs, COMMIT_TIPS } from "./git.js";
 import { menuHeight } from "./menu.js";
 import { whereFocused } from "./where.js";
 import { icon, iconButton, button, statusColor, graphCell, refBadge, openViewer, stateColor, stateTag } from "./ui.js";
@@ -225,6 +225,10 @@ export class Sidebar {
       finally { repo.listing = false; repo.nextList = Date.now() + POLL; }
       if (repo.branches && this.isOpen(`${repo.root}:branches`)) this.loadRepoBranches(repo, cx);
       if (repo.refs && this.tab === "branches") this.loadRefs(repo, cx);
+      // An open graph reloads when a branch or tag moved, e.g. after a commit made in a terminal.
+      const g = repo.graph, actor = this.actor(repo);
+      if (actor && g?.rows && !g.loading && this.tab === "graph" && this.expanded.has(`graph:${repo.root}`)
+        && await git.graphTips(actor).then((tips) => tips !== g.tips, () => false)) this.loadGraph(repo, cx);
       cx.notify();
     });
   }
@@ -341,9 +345,9 @@ export class Sidebar {
     this.loadStates(repo, cx);
     cx.spawn(async (cx) => {
       try {
-        const commits = await git.log(main, req);
+        const [commits, tips] = await Promise.all([git.log(main, req), git.graphTips(main)]);
         if (g.all !== req.all || g.limit !== req.limit) return;
-        g.rows = graphRows(commits); g.more = commits.length >= req.limit;
+        g.rows = graphRows(commits); g.more = commits.length >= req.limit; g.tips = tips;
       } catch (e) { g.error = String(e.message ?? e); g.rows = []; }
       finally { g.loading = false; cx.notify(); }
     });
@@ -382,7 +386,11 @@ export class Sidebar {
     const r = repo.refs ??= { loading: true };
     this.loadStates(repo, cx);
     cx.spawn(async (cx) => {
-      try { const [refs, stashes] = await Promise.all([git.refs(main), git.stashes(main)]); Object.assign(r, { refs, stashes, error: null }); }
+      try {
+        const [refs, stashes] = await Promise.all([git.refs(main), git.stashes(main)]);
+        Object.assign(r, { refs, stashes, error: null });
+        for (const ref of movedLogs(repo.logs ?? new Map(), refs)) this.loadBranchLog(repo, ref, cx);
+      }
       catch (e) { r.error = String(e.message ?? e); }
       finally { r.loading = false; cx.notify(); }
     });

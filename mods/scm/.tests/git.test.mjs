@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   parseStatus, parseLog, graphRows, parseBlame, parseRefs, parseStash,
-  reposFromFind, diffRows, relativeTime, LOG_FORMAT, parseWorktrees, parseNameStatus, branchState, byActivity, shortTime, vsBase,
+  reposFromFind, diffRows, relativeTime, LOG_FORMAT, parseWorktrees, parseNameStatus, branchState, byActivity, shortTime, vsBase, movedLogs,
 } from "../git.js";
 
 const NUL = "\0";
@@ -211,4 +211,17 @@ test("vsBase names only the non-zero side of a branch's distance from base", () 
   assert.equal(vsBase(2, 5, "main"), "2 ahead, 5 behind main");
   assert.equal(vsBase(0, 0, "main"), "");
   assert.equal(vsBase(undefined, undefined, "main"), "");
+});
+
+test("movedLogs names the loaded branch commit lists whose branch has a new tip", () => {
+  const refs = { local: [{ name: "master", sha: "fab5a18" }, { name: "same", sha: "aaaaaaa" }], remote: [{ name: "origin/master", sha: "48258cc" }], tags: [] };
+  const log = (sha) => ({ commits: sha ? [{ sha: `${sha}0123456789` }] : [] });
+  const logs = new Map([
+    ["refs/heads/master", log("48258cc")],        // committed to since it was loaded
+    ["refs/heads/same", log("aaaaaaa")],           // unchanged
+    ["refs/remotes/origin/master", log("48258cc")],
+    ["refs/heads/gone", log("bbbbbbb")],           // deleted: nothing to reload
+    ["refs/heads/loading", {}],                    // still loading
+  ]);
+  assert.deepEqual(movedLogs(logs, refs), ["refs/heads/master"]);
 });

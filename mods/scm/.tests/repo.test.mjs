@@ -313,3 +313,15 @@ test("commitStates: commits to push, to pull and never published, by sha", async
   assert.equal(states.get(pushed), undefined);
   rmSync(dir, { recursive: true, force: true });
 });
+
+test("graphTips changes when a commit lands, and not for a stash", async () => {
+  const me = { root: mkdtempSync(join(tmpdir(), "scm-tips-")), on: null };
+  makeRepo(me.root);
+  const before = await git.graphTips(me);
+  assert.equal(await git.graphTips(me), before);
+  writeFileSync(join(me.root, "a.txt"), "stashed\n"); sh(me.root, "stash", "-q");
+  assert.equal(await git.graphTips(me), before, "the graph leaves stashes out");
+  writeFileSync(join(me.root, "b.txt"), "b\n"); sh(me.root, "add", "."); sh(me.root, "commit", "-qm", "from a terminal");
+  assert.notEqual(await git.graphTips(me), before);
+  rmSync(me.root, { recursive: true, force: true });
+});

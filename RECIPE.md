@@ -53,7 +53,8 @@ which (from `git rev-list … --not --remotes` / `--not --branches`, at most 200
   pane does not rescan. Repos with up to 3 worktrees, or containing the focused folder,
   start open.
 - Watches local worktrees for file changes; every 10 s it relists worktrees and refreshes
-  what is due. Works on remote machines through `exec`'s `on`.
+  what is due. Open branch commit lists and an open graph reload when a branch or tag
+  moved, so commits made in a terminal show up. Works on remote machines through `exec`'s `on`.
 - Hover a file: stage/unstage, discard (asks), open diff. Hover a worktree: pull, push
   (becomes force push with lease, confirmed, when diverged), fetch. Hover a branch:
   pull/push, go to its worktree, check out, delete (asks). Remote: check out. Stash:

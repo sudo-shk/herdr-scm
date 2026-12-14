@@ -115,6 +115,13 @@ export function parseRefs(stdout) {
   return r;
 }
 
+// The loaded commit lists (ref -> { commits }) whose branch now points elsewhere, e.g. after a
+// commit made in a terminal. A list still loading, or of a branch that is gone, is left alone.
+export function movedLogs(logs, refs) {
+  const tips = new Map([...refs.local.map((b) => [`refs/heads/${b.name}`, b.sha]), ...refs.remote.map((b) => [`refs/remotes/${b.name}`, b.sha])]);
+  return [...logs].filter(([ref, l]) => l.commits && tips.has(ref) && !l.commits[0]?.sha.startsWith(tips.get(ref))).map(([ref]) => ref);
+}
+
 export const STASH_FORMAT = "%gd%x1f%gs%x1f%ct";
 
 export function parseStash(stdout) {

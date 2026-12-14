@@ -110,6 +110,11 @@ export async function commitStates(repo) {
   return mergeStates({ toPush, toPull, unpublished });
 }
 
+// Every tip the graph draws from (HEAD, branches, remotes, tags; not stashes), as one string:
+// when it changes the graph is out of date. An empty repo has none.
+export const graphTips = async (repo) => (await git(repo, ["show-ref", "--head"]).catch(() => ""))
+  .split("\n").filter((l) => l && !l.endsWith(" refs/stash")).join("\n");
+
 export const refs = async (repo) => parseRefs(await git(repo, ["for-each-ref", `--format=${REF_FORMAT}`, "--sort=-committerdate", "refs/heads", "refs/remotes", "refs/tags"]));
 export const stashes = async (repo) => parseStash(await git(repo, ["stash", "list", `--format=${STASH_FORMAT}`]));
 export const blame = async (repo, path) => parseBlame(await git(repo, ["blame", "--porcelain", "--", path], { timeout: 60000 }));
